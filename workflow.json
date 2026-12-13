@@ -1,0 +1,245 @@
+{
+  "name": "Co-op Opportunity Assistant",
+  "nodes": [
+    {
+      "parameters": {
+        "pollTimes": {
+          "item": [
+            {
+              "hour": 15
+            }
+          ]
+        },
+        "simple": false,
+        "maxResults": 20,
+        "filters": {
+          "q": "(subject:(co-op OR coop OR تدريب OR internship) OR from:jobalerts-noreply@linkedin.com) newer_than:7d"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.gmailTrigger",
+      "typeVersion": 1.4,
+      "position": [
+        0,
+        0
+      ],
+      "id": "e7baa813-b776-4e28-a05b-db35cdbd7cec",
+      "name": "Gmail Trigger",
+      "credentials": {
+        "gmailOAuth2": {
+          "id": "",
+          "name": "YOUR_CREDENTIAL"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "modelId": {
+          "__rl": true,
+          "value": "models/gemini-3.1-flash-lite",
+          "mode": "list",
+          "cachedResultName": "Gemini 3.1 Flash Lite"
+        },
+        "messages": {
+          "values": [
+            {
+              "content": "=You are a co-op opportunity assistant for a Computer Science student in Riyadh.\n\nHer profile: 4th-year CS student at PNU, GPA 4.23/5. Skills: Python, SQL, Excel, data preparation, Arabic NLP, fine-tuning LLMs with QLoRA, OpenAI API, Node.js, Flutter, UML. Certifications: CAPM, DataCamp SQL and Excel.\n\nAvailable for co-op starting any time between Dec 20, 2026 and Jan 17, 2027, 660 hours, must finish by Jun 1, 2027, on-site in Riyadh.\n\nInterested in data, AI and automation.\n\nRead the email below. If it is not a co-op or internship opportunity, set is_opportunity to false.\n\nReturn ONLY valid JSON, no other text:\n{“is_opportunity”: true or false, “company”: “”, “role”: “”, “match_percent”: 0-100 or null, “deadline”: “YYYY-MM-DD or unknown”, “why”: “one short sentence in Arabic”, “missing_skills”: “”, “job_link”: “the first job link in the email, or unknown”}\n\nRules:\n\nBe strict and honest. First list every requirement in the email, then check each one against her profile.\nmatch_percent = (requirements she meets / total requirements) x 100.\nmissing_skills = the requirements she does not meet, comma separated.\ncompany = the company name exactly as written in the email. If it is not clear, write “unknown”. Never guess.\nIf the email does not list the job requirements, set match_percent to null and missing_skills to “requirements not in email”.\nIf the start date or end date is mentioned and does not fit between Dec 20, 2026 and Jun 1, 2027, or the location is not Riyadh, say so in the why sentence.\nIf match_percent is null, the why sentence must say that the requirements are not in the email. Never say she is a good match.\n- If the email contains several jobs, return a JSON array with one object per job.\n\nEmail subject: {{ $json.subject }}\nEmail text: {{ $json.text }}\n"
+            }
+          ]
+        },
+        "jsonOutput": true,
+        "builtInTools": {},
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.googleGemini",
+      "typeVersion": 1.2,
+      "position": [
+        224,
+        0
+      ],
+      "id": "49091dc2-65f5-4c9a-929e-09c555b4f055",
+      "name": "Message a model",
+      "credentials": {
+        "googlePalmApi": {
+          "id": "",
+          "name": "YOUR_CREDENTIAL"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "const out = [];\nfor (const item of $input.all()) {\n  const raw = item.json.content?.parts?.[0]?.text ?? item.json.text ?? '';\n  const clean = raw.replace(/```json|```/g, '').trim();\n  let data;\n  try {\n    data = JSON.parse(clean);\n  } catch (e) {\n    continue;\n  }\n  if (!Array.isArray(data)) data = [data];\n  for (const opp of data) {\n    if (!opp.is_opportunity) continue;\n    opp.job_link = (opp.job_link || '').split('?')[0];\n    opp.date = new Date().toISOString().slice(0, 10);\n    opp.status = 'جديد';\n    out.push({ json: opp });\n  }\n}\nreturn out;"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        576,
+        0
+      ],
+      "id": "ba58e7ac-207e-4cac-8c37-5a7f7ff077ee",
+      "name": "Code in JavaScript"
+    },
+    {
+      "parameters": {
+        "operation": "append",
+        "documentId": {
+          "__rl": true,
+          "mode": "list",
+          "value": ""
+        },
+        "sheetName": {
+          "__rl": true,
+          "mode": "list",
+          "value": ""
+        },
+        "columns": {
+          "mappingMode": "autoMapInputData",
+          "value": {},
+          "matchingColumns": [],
+          "schema": [
+            {
+              "id": "company",
+              "displayName": "company",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "role",
+              "displayName": "role",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "match_percent",
+              "displayName": "match_percent",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "deadline",
+              "displayName": "deadline",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "why",
+              "displayName": "why",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "missing_skills",
+              "displayName": "missing_skills",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "job_link",
+              "displayName": "job_link",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "is_opportunity",
+              "displayName": "is_opportunity",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        800,
+        0
+      ],
+      "id": "d19c8bcc-ea2e-46a0-b38a-9e4b0f50eab2",
+      "name": "Append row in sheet",
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "",
+          "name": "YOUR_CREDENTIAL"
+        }
+      }
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Gmail Trigger": {
+      "main": [
+        [
+          {
+            "node": "Message a model",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Message a model": {
+      "main": [
+        [
+          {
+            "node": "Code in JavaScript",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Code in JavaScript": {
+      "main": [
+        [
+          {
+            "node": "Append row in sheet",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate"
+  },
+  "nodeGroups": [],
+  "tags": []
+}
